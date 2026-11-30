@@ -31,10 +31,12 @@ jobs:
                    refs/heads/fix/servo-post-pull-fill-and-rate-estimate | cut -f1)
           test -n "$core"
           echo "audio-core branch head: $core"
-          git checkout -B audio/gba-host-bridge-2026-11-30
+          # Upstream main as of the patch's own base commit, so the branch carries
+          # only the fix and none of this repository's helper commits.
+          git checkout -B audio/gba-host-bridge-2026-11-30 75540b2f458c2c356a7125c89dbaf41d1fcd083a
           git apply --check --exclude=external/shared-cores/recomp-audio-core /tmp/host.patch
           git apply --exclude=external/shared-cores/recomp-audio-core /tmp/host.patch
           git add -A
           git update-index --add --cacheinfo 160000,"$core",external/shared-cores/recomp-audio-core
           git commit -m "host audio: drain every rate block per frame, size the cushion from the device, and stop concealing silences the producer did not cause"
-          git push origin HEAD:refs/heads/audio/gba-host-bridge-2026-11-30
+          git push --force origin HEAD:refs/heads/audio/gba-host-bridge-2026-11-30
