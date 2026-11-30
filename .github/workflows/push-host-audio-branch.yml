@@ -1,0 +1,40 @@
+name: push-host-audio-branch
+
+# One-off helper. The engine-side audio fix is committed in a workspace that has
+# no GitHub credential, and the API cannot carry runtime.cpp (269 KB) or
+# host_window.cpp (173 KB) as file payloads. This applies the patch (committed at
+# LandonMoran/EmeraldRecomp@upstream/audio-patches), points the audio-core
+# submodule at the branch the sibling runner pushed, and pushes the result.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Apply the host-audio patch and push the branch
+        run: |
+          set -euo pipefail
+          git config user.name "Codebuff"
+          git config user.email "noreply@codebuff.com"
+          base=https://raw.githubusercontent.com/LandonMoran/EmeraldRecomp/upstream/audio-patches/artifacts/upstream
+          curl -fsSL -o /tmp/host.patch "$base/0001-host-audio-drain-every-rate-block-per-frame-size-the.patch"
+          core=$(git ls-remote https://github.com/LandonMoran/recomp-audio-core.git \
+                   refs/heads/fix/servo-post-pull-fill-and-rate-estimate | cut -f1)
+          test -n "$core"
+          echo "audio-core branch head: $core"
+          git checkout -B audio/gba-host-bridge-2026-11-30
+          git apply --check --exclude=external/shared-cores/recomp-audio-core /tmp/host.patch
+          git apply --exclude=external/shared-cores/recomp-audio-core /tmp/host.patch
+          git add -A
+          git update-index --add --cacheinfo 160000,"$core",external/shared-cores/recomp-audio-core
+          git commit -m "host audio: drain every rate block per frame, size the cushion from the device, and stop concealing silences the producer did not cause"
+          git push origin HEAD:refs/heads/audio/gba-host-bridge-2026-11-30
